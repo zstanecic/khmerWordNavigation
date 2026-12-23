@@ -132,7 +132,7 @@ def _getSyllable(caret: textInfos.TextInfo) -> textInfos.TextInfo | None:
 	)
 	if end - position.offset < 2:
 		return None
-	syllable = position.moveTo(position.offset).copy()
+	syllable: textInfos.TextInfo = position.moveTo(position.offset).copy()
 	syllable.setEndPoint(position.moveTo(end), "endToEnd")
 	return syllable
 
