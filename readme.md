@@ -23,6 +23,8 @@ There is nothing to configure. After installing the add-on, the usual commands w
 * In browse mode and in editable text, control+left arrow and control+right arrow move to the previous and next word.
 * Control+shift+left arrow and control+shift+right arrow select by word.
 * The review cursor commands for the previous, current and next word (numpad 4, 5 and 6 in the desktop layout) read Khmer words.
+* In editable text, left arrow and right arrow spell the characters of a Khmer syllable. Most applications move the caret by syllable, which is often a whole word.
+* In browse mode, left arrow and right arrow move by a single Khmer character. The review cursor commands for the previous, current and next character (numpad 1, 2 and 3 in the desktop layout) do so as well.
 
 Text in other languages is handled as before, also when it is on the same line as Khmer text.
 A zero width space, which some authors use to mark the end of a word, always ends a word.

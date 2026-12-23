@@ -56,7 +56,16 @@ class TestSegment(unittest.TestCase):
 		self._test("ខ្ញុំ", "\r\n", "\r\n", "ទៅ", "\n", "\n", "ផ្ទះ", "\r", "abc")
 
 	def test_incompleteClusters(self):
-		for text in ("\u17d2", "\u17b6", "ក\u17d2", "\u17d2\u17d2 \u17d2", ZWSP, ZWSP * 2, "\u200c", "\ud83d"):
+		for text in (
+			"\u17d2",
+			"\u17b6",
+			"ក\u17d2",
+			"\u17d2\u17d2 \u17d2",
+			ZWSP,
+			ZWSP * 2,
+			"\u200c",
+			"\ud83d",
+		):
 			with self.subTest(text=ascii(text)):
 				self.assertEqual("".join(segmenter.segment(text)), text)
 
@@ -98,6 +107,38 @@ class TestGetWordOffsetsWithFallback(unittest.TestCase):
 
 	def test_noFallback(self):
 		self.assertEqual(segmenter.getWordOffsetsWithFallback("abc", 1, None), (0, 3))
+
+
+class TestGetSyllableEnd(unittest.TestCase):
+	def _test(self, *syllables: str, **kwargs) -> None:
+		text = "".join(syllables)
+		found = []
+		start = 0
+		while start < len(text):
+			end = segmenter.getSyllableEnd(text, start, **kwargs)
+			found.append(text[start:end])
+			start = end
+		self.assertEqual(found, list(syllables))
+
+	def test_syllables(self):
+		self._test("ខ្ញុំ", "ច", "ង់", "រៀ", "ន", "នៅ", "ខ្មែ", "រ")
+
+	def test_stopsAfterSubscriptSign(self):
+		self._test("ខ្", "ញុំ", "ច", "ង់", "ខ្", "មែ", "រ", stopsAfterSubscriptSign=True)
+
+	def test_severalSubscripts(self):
+		self._test("ស្ត្រី")
+
+	def test_otherCharacters(self):
+		self._test("ធំ", "ៗ", " ", "១", "២", "។", "a", "ទៅ", "\n", "ក")
+
+	def test_incomplete(self):
+		self._test("ក្", " ", "ក្")
+		self._test("ប៊\u200cី")
+
+	def test_withinSyllable(self):
+		self.assertEqual(segmenter.getSyllableEnd("ខ្ញុំទៅ", 2), 5)
+		self.assertEqual(segmenter.getSyllableEnd("ខ្ញុំទៅ", 4), 5)
 
 
 if __name__ == "__main__":

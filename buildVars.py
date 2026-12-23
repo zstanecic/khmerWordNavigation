@@ -29,10 +29,12 @@ addon_info = AddonInfo(
 Control+left arrow and control+right arrow move to the previous and next Khmer word in browse mode and in editable text. The review cursor also follows Khmer words.
 Words are found offline, by means of a language model that is included in the add-on."""),
 	# version
-	addon_version="1.0.0",
+	addon_version="1.0.1",
 	# Brief changelog for this version
 	# Translators: what's new content for the add-on version to be shown in the add-on store
-	addon_changelog=_("""Initial release."""),
+	addon_changelog=_(
+		"""Khmer text is now read by character: left and right arrow spell the characters of a syllable instead of reading it as a word, and the review cursor and browse mode move by a single character.""",
+	),
 	# Author(s)
 	addon_author="Dorota Krać, Zvonimir Stanecic <zvonimirek222@yandex.com>",
 	# URL for the add-on documentation support

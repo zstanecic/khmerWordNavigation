@@ -3,13 +3,16 @@
 # This file is covered by the GNU General Public License, version 2 or later.
 # See the file COPYING.txt for more details.
 
-"""Makes the word unit of NVDA's text implementations aware of Khmer words.
+"""Makes the word and character units of NVDA's text implementations aware of Khmer.
 
 There are three groups of implementations, each of which needs its own approach:
 
 * Browse mode documents on the web leave finding words to NVDA's word segmenter.
 * Other implementations based on offsets usually ask the application for the word at an offset.
 * The remaining implementations let the application expand and move ranges by word.
+
+Some implementations consider an entire Khmer syllable, which can be a whole word, to be a character.
+In that case, the character unit is limited to a single character, so that syllables can be explored.
 """
 
 from collections.abc import Callable
@@ -109,6 +112,18 @@ def _getOffsetsInContext(info: OffsetsTextInfo, offset: int, original: tuple[int
 	return (int(relativeOffsets[0] + start), int(relativeOffsets[1] + start))
 
 
+def _getCharacterOffsets(info: OffsetsTextInfo, offset: int, original: tuple[int, int]) -> tuple[int, int]:
+	"""Finds the character at an offset if the text implementation considers a Khmer syllable to be a character."""
+	start, end = original
+	if end - start < 2 or not start <= offset < end:
+		return original
+	text = info._getTextRange(start, end)
+	# If the lengths differ, offsets are not about characters, for example because the text is encoded as UTF-8.
+	if len(text) != end - start or not containsKhmer(text):
+		return original
+	return (offset, offset + 1)
+
+
 class Position:
 	"""The start of a range, relative to the paragraph it is in."""
 
@@ -139,7 +154,7 @@ class Position:
 		isForward = offset > self.offset
 		start, end = sorted((offset, self.offset))
 		passed = self.text[start:end]
-		for count in dict.fromkeys((countClusters(passed), len(passed))):
+		for count in dict.fromkeys((len(passed), countClusters(passed))):
 			info: textInfos.TextInfo = self._info.copy()
 			info.move(
 				textInfos.UNIT_CHARACTER,
@@ -230,14 +245,17 @@ def _wrapGetUnitOffsets(original: Callable[..., tuple[int, int]]):
 	@wraps(original)
 	def _getUnitOffsets(self: OffsetsTextInfo, unit: str, offset: int) -> tuple[int, int]:
 		offsets = original(self, unit, offset)
-		if not _isEnabled or unit != textInfos.UNIT_WORD or isinstance(self, VirtualBufferTextInfo):
-			# Browse mode uses the segmentation strategy and limits words to a single field.
+		if not _isEnabled:
 			return offsets
 		try:
-			return _getOffsetsInContext(self, offset, offsets)
+			if unit == textInfos.UNIT_CHARACTER:
+				return _getCharacterOffsets(self, offset, offsets)
+			# Browse mode uses the segmentation strategy and limits words to a single field.
+			if unit == textInfos.UNIT_WORD and not isinstance(self, VirtualBufferTextInfo):
+				return _getOffsetsInContext(self, offset, offsets)
 		except TEXT_INFO_ERRORS:
-			log.debugWarning("Could not find Khmer word", exc_info=True)
-			return offsets
+			log.debugWarning(f"Could not find Khmer {unit}", exc_info=True)
+		return offsets
 
 	return _getUnitOffsets
 

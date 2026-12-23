@@ -3,10 +3,11 @@
 # This file is covered by the GNU General Public License, version 2 or later.
 # See the file COPYING.txt for more details.
 
-"""Moving the caret by Khmer words in editable text.
+"""Moving the caret by Khmer words and reporting Khmer characters in editable text.
 
 Usually, the application moves the caret, after which NVDA reports where it is.
 As applications do not know about Khmer words, NVDA has to move the caret instead.
+When moving by character, applications skip a syllable at a time. NVDA spells what the caret is about to skip.
 """
 
 import re
@@ -22,16 +23,19 @@ from comInterfaces.IAccessible2Lib import (  # ty: ignore[import-not-found]
 	IAccessibleTextSelectionContainer,
 )
 from comtypes import COMError  # ty: ignore[import-not-found]
+from controlTypes import OutputReason
 from IAccessibleHandler import RelationType
 from inputCore import InputGesture
 from logHandler import log
 from NVDAObjects import NVDAObject
+from NVDAObjects.IAccessible.chromium import EditorTextInfo as ChromiumEditorTextInfo
 from NVDAObjects.IAccessible.ia2TextMozilla import MozillaCompoundTextInfo
 from NVDAObjects.window.edit import EditTextInfo, ITextDocumentTextInfo
 from NVDAObjects.window.scintilla import ScintillaTextInfo
+from scriptHandler import isScriptWaiting, willSayAllResume
 
-from .segmenter import containsKhmer
-from .wordUnit import TEXT_INFO_ERRORS, getTextBefore
+from .segmenter import containsKhmer, getSyllableEnd
+from .wordUnit import TEXT_INFO_ERRORS, Position, getTextBefore
 
 if TYPE_CHECKING:
 	from NVDAObjects.behaviors import EditableTextWithoutAutoSelectDetection as _EditableText
@@ -108,6 +112,31 @@ def _getTarget(position: textInfos.TextInfo, direction: int) -> textInfos.TextIn
 	return None
 
 
+def _getSyllable(caret: textInfos.TextInfo) -> textInfos.TextInfo | None:
+	"""Gets the Khmer text that the caret skips when pressing right arrow.
+	:return: C{None} if this is a single character or if it is not Khmer, as NVDA reports that correctly by itself.
+	"""
+	if isinstance(caret, ScintillaTextInfo):
+		# The caret really moves by character.
+		return None
+	character = caret.copy()
+	character.expand(textInfos.UNIT_CHARACTER)
+	if not containsKhmer(character.text or ""):
+		return None
+	position = Position(caret)
+	end = getSyllableEnd(
+		position.text,
+		position.offset,
+		# Chromium tells accessibility clients that this is a single character, but its caret does stop there.
+		stopsAfterSubscriptSign=isinstance(caret, ChromiumEditorTextInfo),
+	)
+	if end - position.offset < 2:
+		return None
+	syllable = position.moveTo(position.offset).copy()
+	syllable.setEndPoint(position.moveTo(end), "endToEnd")
+	return syllable
+
+
 def _isSameRange(first: textInfos.TextInfo, second: textInfos.TextInfo) -> bool:
 	return all(first.compareEndPoints(second, which) == 0 for which in ("startToStart", "endToEnd"))
 
@@ -166,6 +195,32 @@ class KhmerEditableText(_EditableText):
 			return
 		for key in _DIRECTIONS:
 			self.bindGesture(f"kb:control+shift+{key}", "khmerSelectByWord")
+
+	def _caretScriptPostMovedHelper(
+		self,
+		speakUnit: str | None,
+		gesture: InputGesture,
+		info: textInfos.TextInfo | None = None,
+	) -> None:
+		syllable = None
+		if speakUnit == textInfos.UNIT_CHARACTER and info and not isScriptWaiting():
+			try:
+				syllable = _getSyllable(info)
+			except TEXT_INFO_ERRORS:
+				log.debugWarning("Could not get Khmer syllable", exc_info=True)
+		if not syllable:
+			super()._caretScriptPostMovedHelper(speakUnit, gesture, info)
+			return
+		super()._caretScriptPostMovedHelper(None, gesture, info)
+		if willSayAllResume(gesture):
+			return
+		speech.speakTextInfo(
+			syllable,
+			unit=textInfos.UNIT_CHARACTER,
+			reason=OutputReason.CARET,
+			onlyInitialFields=True,
+		)
+		speech.spellTextInfo(syllable)
 
 	def script_caret_moveByWord(self, gesture: InputGesture) -> None:
 		if not self._moveCaretByKhmerWord(gesture):

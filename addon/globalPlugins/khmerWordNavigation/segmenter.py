@@ -113,6 +113,26 @@ def countClusters(text: str) -> int:
 	)
 
 
+def getSyllableEnd(text: str, offset: int, stopsAfterSubscriptSign: bool = False) -> int:
+	"""Finds where the caret ends up when pressing right arrow in Khmer text.
+	Most applications skip a consonant along with its subscripts, vowel and other signs, which is often a whole word.
+	:param stopsAfterSubscriptSign: Whether the application also stops before a subscript consonant.
+	"""
+	end = offset + 1
+	while end < len(text):
+		isSubscript = text[end - 1] == _SUBSCRIPT_SIGN and "\u1780" <= text[end] <= "\u17b3"
+		if isSubscript and stopsAfterSubscriptSign:
+			break
+		if (
+			not isSubscript
+			and text[end] not in _IGNORABLE
+			and not unicodedata.category(text[end]).startswith("M")
+		):
+			break
+		end += 1
+	return end
+
+
 def _isKhmerForModel(char: str) -> bool:
 	# The model treats some general punctuation as if it is Khmer.
 	return "\u1780" <= char <= "\u17ff" or "\u19e0" <= char <= "\u19ff" or char in _SYMBOLS
