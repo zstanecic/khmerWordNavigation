@@ -7,6 +7,15 @@ See [NVDA issue 21286](https://github.com/nvaccess/nvda/issues/21286) for backgr
 
 NVDA 2026.3 or later is required.
 
+## Installation
+
+1. Go to the [latest release](https://github.com/zstanecic/khmerWordNavigation/releases/latest) and download the file whose name ends with `.nvda-addon`. It is in the Assets section.
+1. Open the downloaded file while NVDA is running. Alternatively, open the NVDA menu, choose Tools, then Add-on Store, press the "Install from external source" button and select the file.
+1. Confirm that you want to install the add-on.
+1. Restart NVDA when it asks you to.
+
+To install a newer version later, repeat these steps.
+
 ## Usage
 
 There is nothing to configure. After installing the add-on, the usual commands work with Khmer words:
