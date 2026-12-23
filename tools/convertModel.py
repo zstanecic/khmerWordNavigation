@@ -81,7 +81,8 @@ def convert(model: bytes) -> bytes:
 	weights = [0.0] * numAttributes
 	transitions = {}
 	features = struct.iter_unpack(
-		"<3Id", model[featuresOffset + 12 : featuresOffset + 12 + featureCount * 20]
+		"<3Id",
+		model[featuresOffset + 12 : featuresOffset + 12 + featureCount * 20],
 	)
 	for featureType, source, target, weight in features:
 		if featureType == _STATE_FEATURE:
@@ -103,7 +104,9 @@ def convert(model: bytes) -> bytes:
 		(
 			MAGIC,
 			struct.pack(
-				"<I4d", len(entries), *(transitions.get(key, 0.0) for key in ("00", "01", "10", "11"))
+				"<I4d",
+				len(entries),
+				*(transitions.get(key, 0.0) for key in ("00", "01", "10", "11")),
 			),
 			hashes.tobytes(),
 			values.tobytes(),
